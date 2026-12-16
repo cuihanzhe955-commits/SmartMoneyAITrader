@@ -5,6 +5,14 @@ def clip(x):
     return max(0, min(1, x))
 
 
+def signal_exit_reason(metrics):
+    if metrics["trend"] < -0.004:
+        return "趋势反转"
+    if metrics["momentum"] < -0.004:
+        return "动量衰减"
+    return ""
+
+
 def analyze(rows, t, c):
     required = max(75, 3 * c["frame"] + 1, 3 * c["trend"] + 1, 5 * c["frame"])
     if len(rows) < required or not 0 <= t - rows[-1][0] < 120:

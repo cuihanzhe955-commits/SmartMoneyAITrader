@@ -5,6 +5,19 @@ from urllib.request import urlopen
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 
 
+def fixture_candles(rows, wall_time):
+    """Publish closed 1m bars even when the session clock trails wall time by a fraction."""
+    # market_time subtracts the fractional start anchor before flooring.
+    # Anchor to the last whole minute closed on both clocks, never a future second.
+    end = (int(wall_time) - 1) // 60 * 60
+    last_close = rows[-1][0]
+    ratio = 100 / rows[-1][4]
+    return [
+        [(r[0] - last_close + end - 60) * 1000, *(x * ratio for x in r[1:5]), r[5] / (r[4] * ratio)]
+        for r in rows
+    ]
+
+
 def serve():
     import uvicorn
     from unittest.mock import patch,Mock
@@ -33,8 +46,7 @@ def serve():
         assert env=="public" and product=="spot"
         c,_=fixture(name,symbols=("NEW",));c.markets["NEW/USDT"]["info"]={"trade_status":"tradable","min_base_amount":".001"}
         def candles(*a,**k):
-            now=int(time.time());raw=historical(START)["BTC"];ratio=100/raw[-1][4]
-            return [[(r[0]+now-START-60)*1000,*(x*ratio for x in r[1:5]),r[5]/(r[4]*ratio)] for r in raw]
+            return fixture_candles(historical(START)["BTC"], time.time())
         c.fetch_ohlcv=Mock(side_effect=candles)
         v=Venue.__new__(Venue);v.name=name;v.swap=False;v.env=env;v.client=c
         return v
@@ -57,7 +69,7 @@ def run():
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(channel="chrome");page=browser.new_page(viewport={"width":1366,"height":768})
                 errors=[];page.on("pageerror",lambda e:errors.append(str(e)));page.on("dialog",lambda d:d.accept())
-                page.goto(url);page.get_by_role("button",name="配置普通交易",exact=False).click()
+                page.goto(url);page.locator("aside").get_by_role("button",name="实验功能",exact=True).click();page.get_by_role("button",name="配置普通交易",exact=False).click()
                 page.get_by_label("行情来源",exact=False).select_option("public")
                 page.get_by_label("入场候选来源",exact=True).select_option("dynamic")
                 page.get_by_label("动态白名单",exact=True).press_sequentially("NEW,BTC")

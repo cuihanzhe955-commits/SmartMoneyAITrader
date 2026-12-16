@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { Curve } from "./equity-chart";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "motion/react";
@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   Radar,
   ListTree,
-  Bot,
   Zap,
   Wallet,
   Rows3,
@@ -20,6 +19,7 @@ import {
   SunMoon,
   Activity,
   ChevronRight,
+  MonitorPlay,
 } from "lucide-react";
 import { Builder, Settings, Lab } from "./forms";
 import {
@@ -38,16 +38,18 @@ import {
 import "./style.css";
 const nav = [
   ["总览", LayoutDashboard],
+  ["运行", Activity],
+  ["历史", History],
+  ["设置", Gear],
+] as const;
+const advancedNav = [
   ["市场雷达", Radar],
   ["决策中心", ListTree],
-  ["自动交易", Bot],
   ["持仓与资产", Wallet],
   ["交易流水", Rows3],
   ["策略实验室", SlidersHorizontal],
-  ["历史回测", History],
   ["实验报告", Files],
   ["通知中心", Bell],
-  ["设置", Gear],
 ] as const;
 function Events({ rows }: { rows: Row[] }) {
   const show = useUI((s) => s.show);
@@ -314,8 +316,20 @@ function Terminal() {
   const u = useUI(),
     [builder, B] = useState(false),
     [template, setTemplate] = useState(false),
+    [advancedOpen, setAdvancedOpen] = useState(false),
     [theme, T] = useState(localStorage.getItem("terminal-theme") || "dark"),
     [ws, W] = useState(false);
+  const spotWorkspace = useMutation({
+    mutationFn: async () => {
+      const result = await api("spot-workspace", {});
+      if (result?.ok !== true || typeof result.message !== "string" || !result.message.trim()) {
+        throw new Error("服务未确认打开请求");
+      }
+      return result.message;
+    },
+    onSuccess: (message) => u.tell(message),
+    onError: (error) => u.tell("打开实时模拟失败：" + error.message),
+  });
   const q = useQuery({
     queryKey: ["state", u.id],
     queryFn: () => api("state" + (u.id ? "?id=" + u.id : "")),
@@ -358,6 +372,7 @@ function Terminal() {
   const go = (page: string) => {
     u.go(page);
     B(false);
+    if (advancedNav.some(([name]) => name === page)) setAdvancedOpen(true);
   };
   const command = (cmd: string) => {
     if (
@@ -382,19 +397,19 @@ function Terminal() {
       d.archive.length &&
       !["COMPLETED", "STOPPED"].includes(d.archive[0].status);
   const setup = (challenge: boolean) => {
-    go("自动交易");
+    go("运行");
     setTemplate(challenge);
     if (active) {
       u.open(d.archive[0].id);
       u.tell("已有会话，请先结束当前会话再新建");
     } else B(true);
   };
-  const modePage = u.page === "自动交易";
+  const modePage = u.page === "运行" || u.page === "自动交易";
   const render = () => {
     if (q.isError) return <p>本地服务连接失败。请检查后台进程。</p>;
     if (u.page === "设置") return <Settings />;
     if (u.page === "策略实验室") return <Lab onUseTemplate={setup} />;
-    if (u.page === "历史回测")
+    if (u.page === "历史" || u.page === "历史回测")
       return (
         <>
           <Panel title="导入分钟行情 CSV" cap="OFFLINE REPLAY">
@@ -667,29 +682,64 @@ function Terminal() {
             {n}
           </button>
         ))}
+        <button
+          className={
+            advancedOpen || advancedNav.some(([n]) => n === u.page)
+              ? "active"
+              : ""
+          }
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={16} />
+          实验功能
+        </button>
+        {advancedOpen &&
+          advancedNav.map(([n, Icon]) => (
+            <button
+              className={"secondary-nav " + (u.page === n ? "active" : "")}
+              key={n}
+              onClick={() => go(n)}
+            >
+              <Icon size={15} />
+              {n}
+            </button>
+          ))}
         <footer>
           <i /> 本机工作台 <small>v1.0 BETA</small>
         </footer>
       </aside>
       <main>
         <div className="top">
-          <span>SMART MONEY　 /　 OPERATIONS</span>
-          <span>
-            {ws ? "● 数据通道在线" : "○ 数据通道连接中"}　
+          <span className="top-brand">SMART MONEY　 /　 OPERATIONS</span>
+          <div className="top-actions">
+            <button
+              className="workspace-shortcut"
+              type="button"
+              disabled={spotWorkspace.isPending}
+              aria-busy={spotWorkspace.isPending}
+              onClick={() => spotWorkspace.mutate()}
+            >
+              <MonitorPlay size={15} aria-hidden="true" />
+              实时模拟
+            </button>
+            <span>{ws ? "● 数据通道在线" : "○ 数据通道连接中"}</span>
             <button
               aria-label="切换主题"
               onClick={() => T(theme === "dark" ? "light" : "dark")}
             >
               <SunMoon size={14} />
             </button>
-          </span>
+          </div>
         </div>
         <article>
           <div className="pagehead">
             <div>
               <small>
                 VELOCITY TERMINAL　 /　{" "}
-                {String(nav.findIndex(([n]) => n === u.page) + 1).padStart(
+                {String(
+                  [...nav, ...advancedNav].findIndex(([n]) => n === u.page) + 1,
+                ).padStart(
                   2,
                   "0",
                 )}

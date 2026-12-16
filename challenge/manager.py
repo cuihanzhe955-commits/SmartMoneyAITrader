@@ -3,7 +3,7 @@ import time
 from challenge.report import build_report
 from market.feeds import START, historical, public
 from challenge.config import VERSION
-from strategy.rules import analyze
+from strategy.rules import analyze, signal_exit_reason
 from execution.broker import fill
 from execution.order_state import lifecycle
 from risk.limits import equity, allowance, finalize
@@ -189,8 +189,14 @@ def protective_exit(position, price, config):
     return ""
 
 
-def scan(db, s, t, rows=None, manage=True, *, advice=None, block_entries=False, order_pending=False, entry_symbols=None):
+def scan(db, s, t, rows=None, manage=True, *, advice=None, block_entries=False,
+         order_pending=False, entry_symbols=None, rule_policy=None):
     c = s["config"]
+    if rule_policy is not None and (
+        c.get("execution") != "paper" or c["source"] != "history"
+        or s.get("engine_override", c.get("engine")) != "rules" or advice is not None
+    ):
+        raise ValueError("规则对照实验仅用于历史纸面规则会话")
     allowed_entries = None if entry_symbols is None else set(entry_symbols)
     s["t"] = t
     s["heartbeat"] = int(time.time())
@@ -261,11 +267,17 @@ def scan(db, s, t, rows=None, manage=True, *, advice=None, block_entries=False, 
     from execution.paper_queue import drain, cancel
 
     if manage:
+        open_before_fill = set(s["positions"]) if rule_policy is not None else None
         if allowed_entries is not None:
             for symbol, order in list(s.get("paper_pending", {}).items()):
                 if order["side"] == "BUY" and symbol not in allowed_entries:
                     cancel(db, s, symbol, "交易对已退出入场候选池，撤回模拟买单")
         drain(db, s, ranked, block_buys=block_entries or order_pending)
+        if rule_policy is not None:
+            rule_policy.observe(
+                ranked, s["positions"],
+                sold_symbols=open_before_fill - s["positions"].keys(), timestamp=t,
+            )
     elif s["breaker"]:
         for k in list(s.get("paper_pending", {})):
             cancel(db, s, k, "回撤熔断")
@@ -290,10 +302,10 @@ def scan(db, s, t, rows=None, manage=True, *, advice=None, block_entries=False, 
             if protection:
                 reason = protection
                 m = dict(m, protective=True)
-            elif m["trend"] < -0.004:
-                reason = "趋势反转"
-            elif m["momentum"] < -0.004:
-                reason = "动量衰减"
+            elif (signal := signal_exit_reason(m)) and (
+                rule_policy is None or rule_policy.allow_signal_exit(k, signal, t - p["opened"])
+            ):
+                reason = signal
             elif t - p["opened"] >= 3600:
                 reason = "时间止损"
             elif advice and advice["symbol"] == k and advice["action"] == "SELL":
@@ -311,6 +323,7 @@ def scan(db, s, t, rows=None, manage=True, *, advice=None, block_entries=False, 
                 if advice
                 else m["buy"]
             )
+            and (rule_policy is None or rule_policy.allow_entry(m, c, candles=feed[k]))
         ):
             s["current_activity"] = "RISK_CHECK"
             amount, why, caps = allowance(s, c, m)

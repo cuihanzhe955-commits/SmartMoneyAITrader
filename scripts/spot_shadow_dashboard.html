@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>GPU 模型验证 · 现货模拟 | Smart Money AI Trader</title>
+<style>
+:root { color-scheme:dark;--bg:#0d1219;--card:#141b25;--sub:#192431;--fg:#ebf0f7;--muted:#9aaec4;--line:#273444;--green:#64d8b7;--blue:#81afff;--red:#ff998e;--amber:#eabb7d }
+@media(prefers-color-scheme:light){:root { color-scheme:light;--bg:#f1f4f8;--card:#fff;--sub:#edf3f9;--fg:#182b42;--muted:#516883;--line:#d8e0ea;--green:#006d5a;--blue:#315dbd;--red:#b33c30;--amber:#885000 }}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1290px;margin:auto;padding:0 38px 52px}
+header,.row,.tools,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--line)} .brand{display:flex;align-items:center;gap:12px;font-weight:650;font-size:16px;letter-spacing:-.3px}
+svg.logo{width:30px;height:30px;fill:none;stroke:var(--green);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.meta,small,.muted,summary,.foot{color:var(--muted);font-size:13px}.meta{display:flex;gap:14px;align-items:center}.tag{background:var(--sub);color:var(--green);font-size:12px;padding:4px 10px;border-radius:6px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3.1vw,34px);letter-spacing:-1px;line-height:1.35}h2{font-size:17px;line-height:1.55;letter-spacing:.1px}
+.hero{padding:32px 0 22px}.hero p{margin:9px 0 0;max-width:825px}.flag{padding:6px 12px;color:var(--amber);font-weight:600;border:1px solid color-mix(in srgb,var(--amber) 30%,transparent);border-radius:30px}
+.stats,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.pair{grid-template-columns:1.42fr 1fr;margin-top:16px}
+.card,article{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:20px;min-width:0}article{margin-top:16px;padding:23px 25px}.pair article{margin:0}
+.big{font-size:30px;letter-spacing:-.7px;font-weight:640;margin:6px 0 1px;line-height:1.4} .big span{font-size:14px;font-weight:500;letter-spacing:0;color:var(--muted)}
+nav{justify-content:flex-start;margin:21px 0 0;border-bottom:1px solid var(--line);gap:22px}button{color:var(--muted);background:transparent;border:0;cursor:pointer;font:inherit;min-height:38px;padding:0 6px}nav button{padding:9px 0 13px;border-bottom:2px solid transparent}button[aria-pressed=true]{color:var(--green);border-color:var(--green);font-weight:650}button:hover{color:var(--fg)}button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.tools{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}.tools button {font-size:13px;min-height:30px;border-radius:5px;padding:3px 11px}.tools button[aria-pressed=true]{background:var(--sub)}
+.chart{margin:22px 0}.barrow{display:grid;grid-template-columns:114px 1fr 91px;align-items:center;gap:12px;margin:13px 0;font-size:14px}.barrow b{text-align:right;font-weight:600}.barrow i{height:10px;background:var(--sub);border-radius:4px;overflow:hidden;display:block}.barrow i em{display:block;height:100%;background:var(--blue);border-radius:4px}.barrow[data-model=tcn] i em{background:var(--green)}.barrow[data-model=flat] i em{background:var(--muted)}.barrow[data-model=adaptive] i em{background:var(--amber)}
+.table{max-width:100%;overflow-x:auto;margin:13px 0 8px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}td,th{border-bottom:1px solid var(--line);padding:11px 13px;font-weight:400}th{color:var(--muted);font-size:12px}th:first-child,td:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}tr:last-child td{border-bottom:none} strong{font-weight:630}.gain{color:var(--green)}.loss{color:var(--red)}
+.callout{background:var(--sub);padding:13px 15px;margin-top:15px;border-radius:7px;color:var(--fg)}.line{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.line:last-child{border:0}.line b{font-weight:600}.segment{display:flex;height:12px;border-radius:5px;overflow:hidden;margin:15px 0}.segment div{background:var(--green)}.segment :nth-child(2){background:var(--blue)}.segment :nth-child(3){background:var(--muted)}
+.waves{margin:18px 0 13px;display:flex;height:124px;align-items:stretch;gap:10px;background:linear-gradient(0deg,transparent 49.5%,var(--line) 49.5%,var(--line) 50.5%,transparent 50.5%)}.wave{position:relative;flex:1}.wave i{position:absolute;left:12%;width:76%;border-radius:3px;display:block}.wave small{position:absolute;bottom:-24px;text-align:center;width:100%;font-size:11px}
+details{margin:22px 0 16px;padding:13px 4px;border-block:1px solid var(--line)}summary{cursor:pointer}details p{margin:12px 0}.foot{overflow-wrap:anywhere}section[hidden]{display:none}
+@media(max-width:900px){main{padding:0 20px 32px}.pair,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{grid-template-columns:1fr}.card,article{padding:17px}.hero{padding-top:20px}}
+.chart i.diverge{position:relative;border-radius:1px;background:linear-gradient(90deg,var(--sub) 49.8%,var(--muted) 50%,var(--sub) 50.2%)}.chart .diverge em{position:absolute;top:0;height:100%;border-radius:1px}
+@media(max-width:560px){main{padding:0 12px 20px}.stats,.pair{gap:8px}.card,article{padding:14px}.big{font-size:23px}.meta,small,.muted,.foot{font-size:12px}nav{gap:11px}nav button{font-size:13px}.barrow{grid-template-columns:91px 1fr 68px;gap:8px;font-size:13px}.row{gap:10px}.brand{font-size:15px}.waves{gap:1px}.wave small{font-size:9px}.tools button{font-size:12px;padding:4px 9px}}
+@media print{section[hidden]{display:block}nav,.tools{display:none}article,.stats{break-inside:avoid}main{padding:0}*{print-color-adjust:exact}}
+.subrow,.scrub{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
+#gpuCurve svg{display:block;width:100%;margin:5px 0 0;max-height:205px}#gpuCurve text{font:13px "Segoe UI",sans-serif;fill:var(--muted)}
+#curveEnd{font-size:18px}#pointLabel{font-size:13px}#cursor{accent-color:var(--blue);flex:1;min-width:110px;min-height:25px;cursor:pointer;margin:0}
+.caption,#pilotNote{margin-top:12px}.statusNote{color:var(--amber);font-size:13px}#costBridge .line{padding:9px 0}
+#costBridge .line:last-child{font-size:17px}#compute .callout{line-height:1.58;margin-top:12px}
+#compute .barrow{grid-template-columns:94px 1fr 86px}.table th{font-size:13px}
+@media(max-width:640px){#nav{gap:2px 14px;justify-content:flex-start}#nav button{padding:5px 1px 7px}
+#compute .barrow{grid-template-columns:76px 1fr 69px;gap:5px}#gpuCurve text{font-size:17px}.scrub{gap:3px}#pointLabel{width:100%}.meta{gap:8px;flex-wrap:wrap}}
+@media print{.scrub,#cursor{display:none}}
+@media screen and (max-width:640px){
+.table table,.table tbody{display:block;width:100%;white-space:normal}
+.table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;padding:10px 0 13px;border-top:1px solid var(--line)}
+.table td,.table td:first-child{display:block;border:0;padding:0;text-align:left;min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.table td:first-child{grid-column:1/-1;font-weight:630;color:var(--blue)}
+.table td:not(:first-child)::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px;margin-bottom:1px}
+.table tr:last-child{padding-bottom:0}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg class="logo" viewBox="0 0 30 30"><path d="M3 24V8m6 13V4m6 22V11m6 9V7m6 8V3"/><path d="m2 19 7-6 6 5L27 8" stroke="currentColor"/></svg>Smart Money AI Trader</div><div class="meta"><span class="tag">现货模拟 · 只读报告</span><span id="time"></span></div></header>
+<div class="hero row"><div><h1>五分钟预测，能覆盖交易成本吗？</h1><p id="lead" class="muted"></p></div><div class="flag" id="gate">待独立复验</div></div>
+<div class="stats" id="stats"></div>
+<nav id="nav"><button data-page="compute" aria-pressed="false">GPU 训练</button><button data-page="models" aria-pressed="true">模拟预测</button><button data-page="costs" aria-pressed="false">模拟账本</button><button data-page="shocks" aria-pressed="false">市场异动</button><button data-page="alerts" aria-pressed="false">急跌预警</button></nav>
+<section id="compute" hidden>
+<div class="pair">
+  <article>
+    <div class="row"><h2>四小时模拟 · 累计净额</h2><div class="tools" id="slippage" aria-label="历史回放滑点"><button data-impact="base" aria-pressed="true">普通成本</button><button data-impact="stress" aria-pressed="false">双倍滑点</button></div></div>
+    <div class="subrow"><span id="curveHint" class="muted"></span><b id="curveEnd"></b></div>
+    <div id="gpuCurve" role="img" aria-label="按每组退出顺序显示累计盈亏，以 USDT 计"></div>
+    <div class="scrub"><input id="cursor" type="range" step="1" min="1" value="1" aria-label="查看入场组"><span id="pointLabel"></span></div>
+    <p class="muted caption">横轴为退出组序号，选中日期按 UTC 显示。回撤另按持仓期间每分钟收盘价计算。</p>
+  </article>
+  <article>
+    <div class="row"><h2>收益去了哪里？</h2><span class="tag">USDT</span></div>
+    <div id="costBridge"></div>
+    <p id="costReason" class="callout"></p>
+  </article>
+</div>
+<article><div class="row"><h2>在相同时间投入相同资金</h2><span class="muted" id="assumption"></span></div><div id="pairedMoney" class="table"></div>
+<p class="muted">每次信号用下一分钟的收盘价估算买入，持有四小时。等权基准将相同预算均分给全部 8 个币，随机对照固定种子。分钟收盘价不含盘口、排队和实际成交。</p></article>
+<div class="pair"><article>
+    <div class="row"><h2>哪个月出现问题？</h2><span class="muted">2026 年一季度</span></div>
+    <div id="returnsByMonth" class="table"></div><p id="monthExplanation" class="muted"></p>
+  </article>
+  <article><h2>预测的涨幅能兑现多少？</h2><div id="amplitude" class="chart"></div><p class="muted" id="ticketComment"></p></article></div>
+<article><div class="row"><h2>五分钟预测 · 历史对照</h2><span class="muted">2025 年四季度 · 相同窗口</span></div><div id="fiveCompare" class="table"></div><p class="muted" id="fiveWhy"></p></article>
+<article><div class="row"><h2>GPU 训练记录</h2><span class="tag" id="cuda"></span></div><div class="table" id="trainingRuns"></div><p class="muted" id="sizeBound"></p></article>
+<article><div class="row"><h2>本机模拟观察</h2><span class="statusNote">提前结束 · 严格复核未通过</span></div><p id="pilotNote"></p><p class="muted caption" id="lateLabels"></p></article>
+</section>
+<section id="models">
+<div class="pair">
+<article><div class="row"><h2>同一批行情下的模型对照</h2><div id="metrics" class="tools"><button data-m="mae_bp" aria-pressed="true">平均误差</button><button data-m="correct_per_moving" aria-pressed="false">方向命中</button><button data-m="mae_down_bp" aria-pressed="false">下跌误差</button></div></div>
+<div class="chart" id="bars"></div><p id="explain" class="muted"></p></article>
+<article><h2>哪一段更准？</h2><div class="waves" id="waves"></div><p class="muted" style="margin-top:35px">每列是一组不重叠的五分钟预测。<span class="gain">上方</span>代表新模型比原模型误差更小，<span class="loss">下方</span>代表误差更大。悬停查看差值。</p><div class="callout" id="segments"></div></article>
+</div>
+<div class="pair"><article><h2>预测方向与风险</h2><div id="directions" class="table"></div><p class="muted" id="risk"></p></article>
+<article><h2>自适应模型在参考谁？</h2><div id="mixture"></div><p class="muted" id="lessons"></p></article></div>
+</section>
+<section hidden id="costs">
+<article><div class="row"><h2>模拟账本</h2><div class="tools" id="scenarios"><button data-mode="base" aria-pressed="true">基础滑点</button><button data-mode="stress" aria-pressed="false">双倍滑点</button></div></div><p id="pricing" class="muted"></p><div class="table" id="tickets"></div><div class="callout" id="receipts"></div></article>
+<article><h2>从信号到虚拟成交</h2><p class="muted" style="margin-top:8px">按 400 USDT 起始资金做独立报价模拟，每笔预算 25 USDT。同币不叠仓。两边预测均已可用后至少再等 2 秒，用下一档合格卖一价入场，五分钟后按买一价和可用数量判断能否退出。只看到首档，未模拟排队、交易所精度或真实成交。缺订单回报和缺报价是两件不同的事。</p><div id="flow"></div></article>
+</section>
+<section hidden id="shocks">
+<article><h2>本轮哪些场景更难预测？</h2><div class="table" id="riskTable"></div><p class="muted">一条预测可能同时出现跳变和价差扩大。宽基只看上一个完整时段。各行可能重叠，样本数不能当成独立事件数。</p><div class="callout" id="alarm"></div></article>
+<article><h2>突发消息如何处理？</h2><p>本轮只看行情，未接入实时新闻。消息发布、系统首次收到、核对原始公告分开记时。社交平台重复转发不算独立佐证。不能用后来确认的消息改写此前的判断。</p><p class="muted">自适应组合发现异常或样本不足会放弃新模拟入场。其余模型保留原条件，便于对照。告警说明行情发生变化，不能证明消息属实。</p></article>
+<article><div class="row"><h2>日历能提前提醒什么？</h2><span class="tag">2025 年 1–9 月 · 全部 6 次例会</span></div>
+<p id="scheduleText" class="callout"></p><div class="table" id="scheduleGrid"></div><p class="muted">取美联储在 2024 年 8 月 9 日公布的会议日程，再逐次核对正式声明发布时间。以发布前最后一分钟的收盘价为基准。对照取前、后 7 天同一 UTC 时刻。最后一列统计 8 个币种中五分钟内至少一次收盘下跌 0.5% 的个数。样本小，走势不能归因于单一消息。</p></article>
+<article><h2>历史事件窗口 · BTC 五分钟涨跌</h2><div id="history" class="table"></div><p class="muted">分别比较事件时刻与前后 7 天的同一 UTC 时刻，单位为基点。财报行以 SEC 收件时间后的首个完整分钟为起点，不代表消息首次发布。系统当时没有实时收取这些消息，这些记录只作回顾，无法确定因果关系。后两列为 8 个币种的 30 分钟观察，广度滞后一格，第一格反映发布前一分钟。</p></article>
+</section>
+<section hidden id="alerts">
+<article>
+  <div class="row"><h2>能否提前发现急跌？</h2><div id="quarters" class="tools"><button data-period="equal" aria-pressed="false">2025 二季度</button><button data-period="timing" aria-pressed="true">三季度复验</button></div></div>
+  <p class="muted">独立历史研究，未接入当前模拟盘。对币安 8 个现货币种，每 5 分钟做一次判断。随后五根一分钟线中，任意一根收盘价低于或等于判断时价格的 99.5%，记为一个急跌窗口。</p>
+  <p class="callout" id="tailLead"></p>
+  <div class="table" id="quota"></div>
+  <p class="muted">每个时点分配的预警总数与原规则相同。BTC、ETH 的预警保持原样，AI 只调整另外 6 个币的优先级。「报准比例」是报警中真正急跌的比例，「覆盖」是全部急跌中被提前发现的比例。</p>
+</article>
+<div class="pair">
+  <article><h2>哪些币获益，哪些币漏报更多？</h2><div id="changes" class="chart"></div><p class="muted">横条表示提前发现的急跌窗口增减。每个币种用自己的历史价格评分。不同币种同一时段下跌可以产生多个窗口。</p></article>
+  <article><h2>能否替换原规则？</h2><p id="bias" class="muted"></p><p class="callout">保留原预警。AI 排序只供复核，不能撤掉原预警，也不能下单。</p><div id="extra"></div></article>
+</div>
+<article><h2>有时机判断能力，还是碰巧选对了币？</h2><p id="placebo" class="muted"></p><div class="table" id="months"></div><p class="muted">固定排序只用 2024 年 12 月风险发生率。同组随机参考按同一天、同一币种、相同预警名额计算期望命中，仅供事后解释。三个季度的分钟线没有当时的买卖盘口，无法据此推算可成交利润。</p></article>
+<details><summary>为什么要在相同名额下比较？</summary><p id="firstStudy"></p><p class="muted">三个季度沿用相同网络权重。二季度增加名额约束，三季度再检查币种集中和择时影响。各阶段解决的问题不同，不合并成一项回测。</p></details>
+</section>
+<details><summary>实验边界与复核信息</summary><p id="hardware"></p><p>单日观察不满足跨日验收条件。即使单次收益为正，也不切换当前策略。预测按本地记录复算。模型输入使用的标签以当时可见的数据为准，历史补算不能替代原始凭证。网络缺档、过期报价和重复记录不会以零收益补齐。</p><div class="foot" id="proof"></div></details>
+<div class="foot">本机离线报告 · 历史模拟结果不代表真实收益 · 不连接账户，不加载远程资源，不会发出交易指令。</div>
+</main>
+<script>
+const d=__SNAPSHOT__;
+const el=id=>document.getElementById(id), v=d.quality, e=d.economic, q=d.summary;
+const names={raw:'原始在线模型',calibrated:'原模型校准版',tcn:'时序模型',adaptive:'自适应组合',flat:'价格不变'};
+const ks=Object.keys(names),fmt=(x,n=2)=>Number.isFinite(x)?x.toFixed(n):'—',bp=x=>Number.isFinite(x)?fmt(x)+' bp':'—',pct=x=>Number.isFinite(x)?fmt(x*100,1)+'%':'—';
+const tm=t=>new Date(t+28800000).toISOString().slice(11,16), text=(id,s)=>el(id).textContent=s;
+const signed=x=>Number.isFinite(x)?'<span class="'+(x>0?'gain':x<0?'loss':'')+'">'+(x>0?'+':'')+fmt(x)+'</span>':'—';
+const line=(a,b)=>'<div class="line"><span class="muted">'+a+'</span><b>'+b+'</b></div>';
+function table(headers,rows){return '<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+headers[i]+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function choose(root, attr, value) {for(let btn of el(root).querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset[attr]===value))}
+function card(label,value,unit,desc){return '<div class="card"><small>'+label+'</small><div class="big">'+value+' <span>'+unit+'</span></div><div class="muted">'+desc+'</div></div>'}
+const ready=q.paired_scored>0;
+const delta=ready?v.raw.mae_bp-v.tcn.mae_bp:0;
+text('time','北京时间 · '+new Date(d.start+28800000).toISOString().slice(0,10)+'　'+(d.last<d.start?tm(d.start)+' 开始':tm(d.start)+' – '+tm(d.last)));
+text('gate',d.inferred?'提前结束 · 严格复核未通过':d.complete?'单日样本 · 不替换原模型':'阶段快照 · 未完成');
+const did=e.tcn.completed;
+let summary=ready?'时序模型比原始模型的平均误差'+(delta>=0?'低 ':'高 ')+bp(Math.abs(delta))+'，'+(v.tcn.mae_bp<v.flat.mae_bp?'低于':'未低于')+'价格不变基准。':'尚在等待第一批完整的五分钟报价。';
+text('lead',(d.inferred?'以下仅为时序模型的补充诊断，无法确认两个反馈标签最早何时可读。':'')+summary+(e.tcn.unresolved?'存在未计价的退出。':did?'时序模型完成 '+did+' 笔报价模拟。':'时序模型没有完成模拟往返，不能据此判断盈利能力。'));
+el('stats').innerHTML=card('可比预测',q.paired_scored,'条',q.distinct_symbols+' 个币种 · '+q.nonoverlapping_groups+' 组不重叠窗口')+card('时序模型平均误差',fmt(v.tcn.mae_bp),'bp','原始模型 '+bp(v.raw.mae_bp))+card('平均往返成本门槛',fmt(d.threshold),'bp','含买卖价差、手续费与滑点')+card('时序模型净额 · 报价模拟',did?fmt(e.tcn.base.net_usdt,3):'—','USDT',did+' 笔完成 · '+e.tcn.unresolved+' 笔未结');
+function chart(m){
+ choose('metrics','m',m);let direction=m==='correct_per_moving',max=direction?1:Math.max(1,...ks.map(k=>v[k][m]||0))*1.05;
+ el('bars').innerHTML=ks.map(k=>{let value=direction&&k==='flat'?null:v[k][m];return '<div class="barrow" data-model="'+k+'"><span>'+names[k]+'</span><i><em style="width:'+((value||0)/max*100)+'%"></em></i><b>'+(direction?pct(value):fmt(value))+'</b></div>'}).join('');
+ text('explain',direction?'所有实际涨跌样本都进入分母；不表态不计为命中。价格不变基准没有方向。':'单位为基点，1 bp 等于 0.01%。横条越短误差越小。'+(m==='mae_down_bp'?'只统计未来实际下跌的样本。':'每个模型使用相同标的、时点和未来报价。'));
+}
+chart('mae_bp');
+const diffs=d.blocks.map(b=>b.mae_bp.raw-b.mae_bp.tcn),span=Math.max(.0001,...diffs.map(Math.abs));
+el('waves').innerHTML=diffs.map((x,i)=>'<div class="wave" title="'+tm(d.blocks[i].slot*60000)+'　'+bp(x)+'"><i style="'+(x>=0?'bottom:50%;background:var(--green)':'top:50%;background:var(--red)')+';height:'+Math.abs(x)/span*48+'%"></i><small>'+tm(d.blocks[i].slot*60000)+'</small></div>').join('');
+text('segments',diffs.length?'新模型在 '+diffs.filter(x=>x>0).length+' / '+diffs.length+' 组的平均误差更低。同一时段多个币种会一起波动。':'这些数据还不足以分组。');
+el('directions').innerHTML=table(['模型','方向正确 / 非平盘','下跌识别 / 实跌','均方根误差'],ks.filter(k=>k!=='flat').map(k=>[names[k],ready?v[k].correct+' / '+v[k].moving:'—',ready?v[k].declines_detected+' / '+v[k].declines:'—',bp(v[k].rmse_bp)]));
+text('risk',ready?'单独的方向分类头命中 '+d.risk.direction_head_correct+' / '+d.risk.n_moving+'，与表内收益预测的正负号分开统计。下跌幅度的平均误差为 '+bp(d.risk.down_mae_bp)+'，按零下跌估计为 '+bp(d.risk.zero_down_mae_bp)+'。':'暂无独立标签。');
+el('mixture').innerHTML='<div class="segment">'+d.active.map(a=>'<div style="width:'+a*100+'%"></div>').join('')+'</div>'+['新时序模型','原始在线模型','价格不变'].map((s,i)=>line(s,pct(d.active[i]))).join('');
+text('lessons','已用 '+d.updates+' 组已到期反馈调整参考权重。当前组合仅用于比较，不能修改后台策略。');
+function costs(mode){
+ choose('scenarios','mode',mode);
+ text('pricing','单边滑点按 '+(mode==='base'?15:30)+' bp 计入，手续费按模拟周期费率计算。双倍滑点复用同一开平仓时刻与数量。没有完成往返或退出缺报价时，净额显示为「—」。');
+ el('tickets').innerHTML=table(['模型','完成往返','盈利笔数','未结','净额 USDT','去掉最佳一笔','最大回撤'],ks.map(k=>{let a=e[k],b=a[mode];return [names[k],a.completed,b.positive,a.unresolved,a.completed?signed(b.net_usdt):'—',signed(b.without_best),a.completed&&b.drawdown_pct!=null?fmt(b.drawdown_pct,3)+'%':'—']}));
+}
+costs('base');
+text('receipts',d.confirmed?'官方模拟账户在实际采集期间（'+tm(d.capture_start)+'–'+tm(d.last)+'）有 '+d.confirmed.intents+' 笔策略委托，已核实成交明细 '+d.confirmed.matched_trades+' 条，待对账 '+d.confirmed.pending_reconciliation+' 笔。两组候选模型都没有委托权限。':'尚无可独立核对的完整账户回报。表中的结果只根据盘口模拟。');
+el('flow').innerHTML=line('双方都发出预测',q.paired_issued+' 条')+line('取得延迟后的有效报价', (d.opportunities.quoted||0)+' 条')+line('新模型未过成本门槛',(e.tcn.reasons.cost||0)+' 条')+line('新模型有效入场',(e.tcn.reasons.opened||0)+' 笔');
+const regimes={ordinary:'普通行情',jump:'价格跳变',spread:'价差扩大',broad_selloff:'多币同步下跌',thin_context:'宽基样本不足'};
+el('riskTable').innerHTML=table(['场景','样本','原始误差','新模型误差','自适应误差'],Object.keys(regimes).map(k=>{let r=d.regimes[k];return [regimes[k],r.tcn.n,bp(r.raw.mae_bp),bp(r.tcn.mae_bp),bp(r.adaptive.mae_bp)]}));
+el('history').innerHTML=table(['历史时间点','前一周','事件窗口','后一周','同步下跌','跳变币种'],d.events.map(r=>[new Date(r.t).toISOString().slice(0,10)+(r.label.startsWith('NVDA')?' 英伟达 8-K':' 美联储声明'),...r.changes.map(signed),r.broad?'第 '+r.broad+' 分钟':'未触发',r.jump+'/'+r.symbols]));
+const S=d.scenario;
+text('alarm','预警条件　单币一分钟涨跌绝对值达到 '+S.jump_bp+' bp 且达到近期中位数的 '+S.mad_multiple+' 倍，或价差达到 '+S.spread_bp+' bp 且达到近期中位数的 '+S.spread_multiple+' 倍。同步下跌要求至少 '+S.min_peers+' 个币种有数据，其中至少 '+Math.round(S.breadth_fraction*100)+'% 下跌 '+S.breadth_bp+' bp 或更多。');
+text('hardware','时序模型使用 '+d.device+' · 三个独立初始化的时序网络，共 '+d.params.toLocaleString()+' 个参数。收益幅度系数 '+d.multiplier+'。采集器核对到 '+d.window.checks+' 个模拟账户检查时刻。');
+text('proof','模型 '+d.comparison+'　预测链 '+d.proof+'　采集到的盘口帧 '+d.window.frames+'　缺档 '+d.window.missing+'　已配对但未取得结果 '+q.unpriced_or_waiting);
+const liveStats=el('stats').innerHTML,liveTitle=document.querySelector('h1').textContent,liveLead=el('lead').textContent,liveTime=el('time').textContent,liveFlag=el('gate').textContent;
+const g=d.gpu, h=g?.hour, f=g?.minute, digits=x=>x.toLocaleString('zh-CN'), probability=x=>fmt(x*100,2)+'%';
+const signal=h?.total.books.signal, a=h?.stats;
+let modeForGPU='base';
+function gpuHeader(mode){
+ const b=signal[mode], color=b.net<0?'loss':'gain';
+ document.querySelector('h1').textContent='GPU 模型验证';
+ text('lead','五分钟模型没有找到覆盖成本的机会。四小时模型在三个测试月里，扣费后均亏损，继续保留原模型。');
+ text('gate','未通过 · 仅模拟');text('time','历史验证 · 2025 年 10 月 – 2026 年 3 月');
+ el('stats').innerHTML=card('GPU 训练',g.five.n+g.four.n+g.reference.n,'个模型','两套新模型各 6 个，另含 3 个对照')+
+ card('五分钟方向命中率',probability(f.total.estimate.accuracy),'','旧架构 '+probability(f.total.legacy.accuracy)+' · 排除横盘')+
+ card('四小时净额','<strong class="'+color+'">'+fmt(b.net)+'</strong>','USDT','初始 400 USDT · 收益率 '+fmt(b.return_pct)+'%')+
+ card('最大回撤',fmt(b.drawdown_pct)+'%','','按分钟估值 · 研究上限 2%');
+}
+function showCurve(){
+ const x=h.curve[modeForGPU].cumulative, prices=[0,...x], point=Number(el('cursor').value);
+ const low=Math.floor(Math.min(...prices)),top=Math.max(0,Math.ceil(Math.max(...prices))),step=600/(prices.length-1);
+ const X=i=>45+i*step,Y=y=>18+140*(top-y)/(top-low||1);
+ const path=prices.map((y,i)=>(i?'L':'M')+X(i)+' '+Y(y)).join(' ');
+ let svg='<svg viewBox="0 0 664 181" xmlns="http://www.w3.org/2000/svg">';
+ for(let j=0;j<=4;j++){let r=top-(top-low)*j/4;svg+='<line x1="45" x2="645" y1="'+Y(r)+'" y2="'+Y(r)+'" stroke="var(--line)"/><text x="34" y="'+(Y(r)+5)+'" text-anchor="end">'+fmt(r,1)+'</text>'}
+ svg+='<path d="'+path+' L645 '+Y(0)+' L45 '+Y(0)+' Z" fill="var(--red)" fill-opacity=".075"/><path d="'+path+'" fill="none" stroke="var(--red)" stroke-width="2.8" stroke-linejoin="round"/>';
+ svg+='<path d="M'+X(point)+' 12 V163" stroke="var(--muted)" stroke-dasharray="3,5"/>';
+ svg+=prices.map((r,i)=>'<circle cx="'+X(i)+'" cy="'+Y(r)+'" r="'+(point===i?5:2.6)+'" fill="'+(point===i?'var(--fg)':'var(--red)')+'"/>').join('');
+ el('gpuCurve').innerHTML=svg+'</svg>';
+ const at=new Date(Date.parse(h.timestamps[point-1])+14400000).toISOString().slice(5,16).replace('T',' ');
+ text('pointLabel','第 '+point+' 组 · '+at+' · '+fmt(prices[point])+' USDT');
+ el('cursor').setAttribute('aria-valuetext',el('pointLabel').textContent);
+}
+function refreshGpu(mode){
+ modeForGPU=mode;choose('slippage','impact',mode);gpuHeader(mode);
+ let b=signal[mode],slip=mode==='base'?15:30, p=f.total.estimate.proxy;
+ text('curveHint',a.moments+' 个入场时点 · '+a.n+' 笔假设交易');
+ el('curveEnd').innerHTML=signed(b.net)+' USDT';
+ el('costBridge').innerHTML=line('价格变动毛收益',signed(b.gross))+line('手续费',signed(-b.fee))+line('估算滑点',signed(-b.slip))+line('扣成本后',signed(b.net));
+ text('costReason','去掉表现最好的一周，净额为 '+fmt(b.without_best_week)+' USDT。'+(mode==='base'?'去掉最差的一组仍为 '+fmt(a.without_worst_moment)+' USDT。':'压力测试沿用每笔数量和买卖时刻。'));
+ text('assumption','单边手续费 10 bp · 单边滑点 '+slip+' bp');
+ el('pairedMoney').innerHTML=table(['对照方式','毛收益','总成本','净额 USDT','去最佳周','最大回撤'],[['signal','GPU 模型'],['basket','8 币等权'],['shuffle','随机对照']].map(([k,n])=>{let v=h.total.books[k][mode];return [n,signed(v.gross),fmt(v.fee+v.slip),signed(v.net),signed(v.without_best_week),fmt(v.drawdown_pct)+'%']}));
+ el('returnsByMonth').innerHTML=table(['月份','笔数','方向命中','净额','等权净额','最大回撤'],Object.entries(h.monthly).map(([m,x])=>{let v=x.books.signal[mode];return [Number(m.slice(-2))+' 月',v.tickets,probability(x.quality.accuracy),signed(v.net),signed(x.books.basket[mode].net),fmt(v.drawdown_pct)+'%']}));
+ text('monthExplanation','每月需至少 30 笔。四小时方向命中率 '+probability(h.total.quality.accuracy)+'，低于始终猜同一方向的较好一方 '+probability(h.total.quality.constant)+'。');
+ let vals=[['平均预测',a.predicted_bp,'var(--blue)'],['平均实现',a.realized_bp,'var(--green)'],['成本门槛',mode==='base'?p.min_required_bp:1e4*((1.001*1.003)/(.999*.997)-1),'var(--amber)']];
+ el('amplitude').innerHTML=vals.map(([n,x,c])=>'<div class="barrow"><span>'+n+'</span><i><em style="background:'+c+';width:'+100*x/Math.max(...vals.map(v=>v[1]))+'%"></em></i><b>'+bp(x)+'</b></div>').join('');
+ const outcome=h.payoff[mode];text('ticketComment','选中 '+a.n+' 笔，'+a.gross_positive+' 笔价格上涨，扣费后盈利 '+outcome.wins+' 笔，平均赚 '+fmt(outcome.average_win,3)+' USDT。亏损 '+outcome.losses+' 笔，平均亏 '+fmt(-outcome.average_loss,3)+' USDT。同一时点最多买入 '+a.max_group+' 个币，样本有相关性。');
+ showCurve();
+}
+function setupGPU(){
+ el('cursor').value=el('cursor').max=a.moments;
+ el('cursor').oninput=showCurve;
+ el('slippage').onclick=e=>{if(e.target.dataset.impact)refreshGpu(e.target.dataset.impact)};
+ el('fiveCompare').innerHTML=table(['月份','样本','新模型方向','旧架构方向','新模型误差','旧架构误差','价格不变误差'],[...Object.entries(f.monthly),['全季',f.total]].map(([key,r])=>[key,digits(r.estimate.n),probability(r.estimate.accuracy),probability(r.legacy.accuracy),fmt(r.estimate.mae,4),fmt(r.legacy.mae,4),fmt(r.zero.mae,4)]));
+ const t=f.total, p=t.estimate.proxy;
+ text('fiveWhy','误差单位为 bp，越小越好。新模型的最大预测涨幅 '+bp(p.max_estimated_bp)+'，低于往返成本门槛 '+bp(p.min_required_bp)+'。'+digits(t.estimate.n)+' 条预测中，'+digits(t.estimate.moving)+' 条有涨跌。急跌概率的平均平方误差从 '+fmt(t.prior_brier,5)+' 降到 '+fmt(t.brier,5)+'，但跌幅预测误差为 '+bp(t.adverse_mae)+'，高于零跌幅基准 '+bp(t.zero_adverse_mae)+'。');
+ text('cuda',g.gpu);
+ el('trainingRuns').innerHTML=table(['任务','网络数','每个网络训练样本','总参数量','CPU 复现最大偏差'],[['五分钟 · 新模型',g.five],['五分钟 · 旧架构重训',g.reference],['四小时 · 新模型',g.four]].map(([name,m])=>[name,m.n,digits(m.windows),digits(m.parameters),m.max_error.toExponential(2)]));
+ text('sizeBound','PyTorch '+g.torch+'。两组训练的峰值显存用量为 '+fmt(g.peak[0]/1048576,1)+' 和 '+fmt(g.peak[1]/1048576,1)+' MiB。在同一张卡上重训 '+g.replicas+' 个模型，权重文件、预测和四小时账本复现一致。相邻样本有重叠，多次初始化共用同一批数据。权重清单 '+g.hash.join(' / ')+'。');
+ text('pilotNote','模拟行情采集提前中断。时序模型发出 '+d.submitted+' 条预测，有 '+q.paired_scored+' 条可作报价诊断。新的五分钟 GPU 模型计划开始时，后台已暂停，实际预测 '+g.pilot.issued+' 条，没有前向成绩。');
+ text('lateLabels','复盘时发现 '+d.feedback_gaps+' 条更晚才可见的标签。补充计算能重现当时记录的权重，无法证明每条标签最初可读的时间。模拟账户回报与历史估算分开显示。');
+}
+function selectTab(id){
+ choose('nav','page',id);document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);
+ if(id==='compute'&&g){refreshGpu(modeForGPU);return}
+ document.querySelector('h1').textContent=liveTitle;
+ text('lead',liveLead);text('gate',liveFlag);text('time',liveTime);el('stats').innerHTML=liveStats;
+}
+el('nav').onclick=ev=>{const id=ev.target.dataset.page;if(id)selectTab(id)};
+const anchor=location.hash.slice(1);
+if(g){setupGPU()}else{document.querySelector('[data-page="compute"]').hidden=true}
+selectTab(['models','costs','shocks','alerts'].includes(anchor)?anchor:(g?'compute':'models'));
+
+el('metrics').onclick=ev=>{if(ev.target.dataset.m)chart(ev.target.dataset.m)};
+el('scenarios').onclick=ev=>{if(ev.target.dataset.mode)costs(ev.target.dataset.mode)};
+const cal=d.schedule;
+text('scheduleText','公布后五分钟，BTC 绝对涨跌幅的中位数为 '+bp(cal.main.abs_btc5_median)+'，前后两周对照时点为 '+bp(cal.base.abs_btc5_median)+'。六次中 '+cal.main.up+' 次上涨、'+cal.main.down+' 次下跌。日历能提示波动风险，不能告诉我们方向。');
+el('scheduleGrid').innerHTML=table(['声明时间 UTC','前一周 bp','当次涨跌 bp','后一周 bp','急跌币种数'],cal.releases.map(r=>[r.at.slice(0,16).replace('T',' '),...r.moves.map(signed),r.alerts+' / 8']));
+const A=d.tail, first=A.frozen.pooled;
+const countFmt=n=>n.toLocaleString('zh-CN');
+const warnName=(v,n)=>(v>0?'+':'')+fmt(v,n);
+text('firstStudy','2025 年一季度，神经网络报警 '+countFmt(first.neural.alerts)+' 次，覆盖 '+pct(first.neural.recall)+' 的急跌。原来的波动规则报警 '+countFmt(first.rms15.alerts)+' 次，覆盖 '+pct(first.rms15.recall)+'。两者报警名额不同，因此又在后续月份做了同一时点、同一名额的对照。');
+function compareQuarter(period) {
+  choose('quarters','period',period);
+  const trial=A[period],p=trial.pooled, rows=Object.entries(trial.assets);
+  const tag=period==='equal'?'二':'三';
+  text('tailLead',tag+'季度共 '+countFmt(p.n)+' 个币种窗口，出现 '+countFmt(p.hits)+' 个急跌窗口。同样发出 '+countFmt(p.ranked.alerts)+' 次预警，AI 排序比原规则多发现 '+p.delta+' 个，但仍漏掉 '+countFmt(p.hits-p.ranked.caught)+' 个。');
+  el('quota').innerHTML=table(['预警方法','提前发现','误报','报准比例','覆盖','首分钟急跌命中'],[['rms15','原波动规则'],['ranked','AI 分配名额']].map(([k,name])=>[name,p[k].caught,p[k].fp,pct(p[k].precision),pct(p[k].recall),p[k].first_caught+' / '+p.first]));
+  const mx=Math.max(1,...rows.map(([,r])=>Math.abs(r.delta)));
+  el('changes').innerHTML=rows.sort((a,b)=>b[1].delta-a[1].delta).map(([k,r])=>{
+    const value=r.delta, side=value<0?'right':'left', color=value<0?'red':'green';
+    return '<div class="barrow"><span>'+k.replace('USDT','')+'</span><i class="diverge"><em style="'+side+':50%;background:var(--'+color+');width:'+Math.abs(value)*49/mx+'%"></em></i><b>'+warnName(value,0)+'</b></div>'
+  }).join('');
+  const worst=rows[rows.length-1],best=rows[0];
+  text('bias',worst[0].replace('USDT','')+' 少发现 '+Math.abs(worst[1].delta)+' 个窗口。去掉改善最多的 '+best[0].replace('USDT','')+'，整体净变化为 '+warnName(p.delta-best[1].delta,0)+' 个。平均数掩盖了币种之间的差异。');
+  el('extra').innerHTML=line('新发现的窗口',p.gained)+line('原先能发现，现在漏掉',p.lost)+line('改分配的名额',p.changed_to);
+  const c=A.timing.pooled;
+  text('placebo','三季度 AI 排序提前发现 '+c.ranked.caught+' 个，原波动规则 '+c.rms15.caught+' 个，固定排序 '+c.static.caught+' 个，同组随机参考约 '+fmt(c.expected,1)+' 个。时机选择有一定帮助，仍无法稳定覆盖每个币种。');
+  el('months').innerHTML=table(['2025 年','预警名额','原波动规则','AI 排序','固定排序','同组随机参考'],Object.entries(A.timing.monthly).map(([t,m])=>[Number(t.slice(-2))+' 月',m.ranked.alerts,m.rms15.caught,m.ranked.caught,m.static.caught,fmt(m.expected,1)]));
+}
+compareQuarter('timing');
+el('quarters').onclick=ev=>{if(ev.target.dataset.period)compareQuarter(ev.target.dataset.period)};
+</script>
+</body></html>

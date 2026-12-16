@@ -1,0 +1,336 @@
+"""Freeze a new cross-asset cohort. No candle download before immutable model export."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from artifacts.dec16_paced_v1 import fit as previous
+from scripts import spot_clock_job as clock
+from scripts import spot_model_store as store
+from scripts import spot_quality_archives as archives
+from scripts import spot_quality_policy as policy
+from scripts import spot_relay_fit as relay
+from scripts import spot_spread_fit as spread
+from scripts import spot_spread_model as model
+from scripts import spot_spread_train as train
+
+ROOT = archives.ROOT
+OUT = ROOT / "models"
+check = store.require
+read = clock.read
+SEEDS = (40501, 40507, 40513)
+
+
+def code():
+    paths = sorted(
+        [
+            *Path("scripts").glob("spot_quality_*.py"),
+            *Path("tests").glob("test_spot_quality_*.py"),
+        ]
+    )
+    return {f.as_posix(): store.digest(store.safe_path(f)) for f in paths}
+
+
+def parent():
+    prior, spec = relay.validated()
+    for prefix in ("", "day-"):
+        r = read(relay.ROOT / (prefix + "verified.json"))
+        check(
+            r["result"] == store.digest(relay.ROOT / (prefix + "result.json"))
+            and r["verified"]
+            and r["execution"] == "none"
+            and not r["promotion"]
+            and r["diagnostic_only"] == bool(prefix),
+            "unverified parent",
+        )
+    info = read(ROOT / "diagnosis.json")
+    check(
+        info["source"] == store.digest(relay.ROOT / "result.json")
+        and info["forecast_hash"] == store.digest(relay.ROOT / "forecasts.npz")
+        and info["exploratory"]
+        and info["execution"] == "none",
+        "unverified diagnosis",
+    )
+    return prior, spec, r["receipt"]
+
+
+def contract():
+    prior, _, receipt = parent()
+    proof = read(ROOT / "test-proof.json")
+    check(
+        proof["rc"] == 0
+        and not proof["network"]
+        and proof["stable"]
+        and proof["cleaned"]
+        and proof["code"] == code()
+        and {f for f in code() if f.startswith("tests/")}
+        <= {Path(k).as_posix() for k in proof["files"]},
+        "quality offline regression missing",
+    )
+    p = {
+        k: prior[k]
+        for k in (
+            "fit",
+            "select",
+            "calibrate",
+            "train_assets",
+            "months",
+            "costs",
+            "permissions",
+        )
+    }
+    p.update(
+        parent=receipt,
+        code=code(),
+        test=store.digest(ROOT / "test-proof.json"),
+        diagnosis=store.digest(ROOT / "diagnosis.json"),
+        checksums=store.digest(ROOT / "source-checksums.json"),
+        assets=list(archives.ASSETS),
+        targets=list(archives.TARGETS),
+        supplemental={
+            "windows": 13,
+            "per_window": 16,
+            "decisions": 208,
+            "first_hour": 0,
+            "last_hour": 60,
+        },
+        seeds=list(SEEDS),
+        epochs=8,
+        batch=3072,
+        lr=0.001,
+        save_every=14,
+        controls=list(policy.NAMES[:-1]),
+        primary="quality",
+        comparison="relay",
+        capture="New instruments on reused October 2025 through November 2026 calendar. An extra 16 clocks per month from month 2, with price paths disjoint from the ordinary monthly test, reported separately. Not a new market cycle.",
+        method="Keep Relay entry schedule, size, risk and coin; veto without replacement only if >=2/3 independent seeds each predict negative net for that coin under the group-adjusted label AND a group median net strictly below min(0, member calibration quartile). Training label: half raw 12h return and half same-time six-target mean excluding the min/max. Credit realized cash P/L only. Test the same veto on the peer control separately.",
+        novelty="No earlier match among scanned file paths, source, test, docs and study plans for the six new USDT targets. Eligibility based on available records can bias results.",
+        computation="Prefer CUDA for each 14-step block if measured thermal margin, load and free VRAM pass. Otherwise train on CPU, preserve AdamW state and record devices.",
+        checks="No deployment. Retain at least 70% of parent tickets. Positive base and stressed net and net ex-best week, max DD 2%, 12 active weeks; >=30 tickets and positive net per month. Beat controls and positive paired gain excluding strongest gain week vs Relay and Peer. Require positive supplementary net and gain after costs and exclusion of best week separately. Preserve market quality and coverage checks vs router.",
+        sources=[
+            "https://github.com/binance/binance-public-data",
+            "https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md",
+        ],
+    )
+    check(
+        not any(p["permissions"].values())
+        and set(p["targets"]).isdisjoint(
+            prior["assets"]
+            + p["train_assets"]
+            + previous.validated()[0]["assets"]
+            + spread.validated()[0]["assets"]
+        )
+        and all(
+            p[k] == prior[k] for k in ("seeds", "epochs", "batch", "lr", "save_every")
+        )
+        and len(archives._frozen(p)) == 84
+        and len(archives.sources(p)) == 112
+        and len(set(p["targets"])) == 6,
+        "study overlap, data scope or permission mismatch",
+    )
+    return p
+
+
+def freeze():
+    check(
+        not any(
+            (ROOT / k).exists()
+            for k in (
+                "public",
+                "daily-klines",
+                "archives.json",
+                "models",
+                "sealed.json",
+                "protocol.json",
+            )
+        ),
+        "unexpected pre-freeze data",
+    )
+    p = contract()
+    p["frozen_utc"] = datetime.now(UTC).isoformat()
+    store.publish_file(ROOT / "protocol.json", data=store.encode(p))
+    print("frozen", store.digest(ROOT / "protocol.json"), len(p["code"]), flush=True)
+
+
+def plan():
+    p = read(ROOT / "protocol.json")
+    check(
+        {k: v for k, v in p.items() if k != "frozen_utc"} == contract(),
+        "plan or code drift",
+    )
+    return p
+
+
+def extend(revision, family, prior, paths):
+    files = {}
+    for f in paths:
+        previous.base.parent.bk.put(files, f)
+    check(len(paths) == len(files), "duplicate backup input")
+    return previous.release.extend(
+        revision, family, files, prior, protocol=store.digest(ROOT / "protocol.json")
+    )
+
+
+def nets(torch, spec):
+    out = []
+    for m in spec["members"]:
+        params = previous.base.parent.read_weights(OUT / m["file"], m["sha256"])
+        net = model.network(torch)
+        train.restore(torch, net, params)
+        out.append(net.eval())
+    return out
+
+
+predict = spread.predict
+
+
+def fit(torch, p, source):
+    _, parent_spec = previous.validated()
+    _, relay_spec, _ = parent()
+    check(
+        [m["initial"] for m in relay_spec["members"]]
+        == [m["sha256"] for m in parent_spec["members"]],
+        "different initial weights",
+    )
+    data, stats = previous.data.matrix(p, parent_spec["data"]["norm"])
+    check(stats == parent_spec["data"], "historical training split changed")
+    store.publish_file(ROOT / "dataset.json", data=store.encode(stats))
+    disks = previous.base.parent.bk.open_pair()
+    check(disks[0].root.drive != disks[1].root.drive, "not independent backup volumes")
+
+    def objective(part):
+        return policy.objective(data[part][2])
+
+    xy = (data["fit"][0], model.labels(objective("fit")))
+    select = (data["select"][0], objective("select"))
+    lock = store.digest(ROOT / "protocol.json")
+    results = []
+    for seed, parent_member in zip(p["seeds"], parent_spec["members"], strict=True):
+        initial = previous.base.parent.read_weights(
+            previous.OUT / parent_member["file"], parent_member["sha256"]
+        )
+        identity = {
+            "plan": lock,
+            "source": source,
+            "input": stats["sha256"],
+            "initial": parent_member["sha256"],
+        }
+        params, info = train.train(
+            torch,
+            disks,
+            f"quality16-{lock[:12]}-{seed}",
+            identity,
+            initial,
+            xy,
+            select,
+            p,
+            seed,
+        )
+        file = f"quality-{seed}.npz"
+        info.update(
+            initial=parent_member["sha256"],
+            file=file,
+            sha256=previous.base.export.publish_npz(OUT / file, params),
+        )
+        results.append(info)
+        print("member", seed, info["steps"], "epoch", info["epoch"], flush=True)
+    spec = {
+        "protocol": lock,
+        "source": source,
+        "members": results,
+        "data": stats,
+        "execution": "none",
+        "promotion": False,
+        "torch": str(torch.__version__),
+        "cuda": str(torch.version.cuda),
+    }
+    forecast = predict(torch, nets(torch, spec), data["calibrate"][0])
+    spec["proxy_calibration"] = model.metrics(forecast, objective("calibrate"))
+    spec["cuts_bp"] = policy.calibrate(
+        policy.outputs(torch, nets(torch, spec), data["calibrate"][0])
+    )
+    print("calibrated net cutoffs", spec["cuts_bp"], flush=True)
+    check(p == plan(), "source drift during fit")
+    store.publish_file(OUT / "model.json", data=store.encode(spec))
+    store.publish_file(
+        ROOT / "sealed.json",
+        data=store.encode(
+            {"protocol": lock, "model": store.digest(OUT / "model.json")}
+        ),
+    )
+
+
+def validated():
+    p = plan()
+    seal = read(ROOT / "sealed.json")
+    spec = read(OUT / "model.json")
+    check(
+        seal
+        == {
+            "model": store.digest(OUT / "model.json"),
+            "protocol": store.digest(ROOT / "protocol.json"),
+        }
+        and spec["protocol"] == seal["protocol"]
+        and spec["execution"] == "none"
+        and not spec["promotion"]
+        and spec["data"] == read(ROOT / "dataset.json")
+        and [m["seed"] for m in spec["members"]] == p["seeds"],
+        "export changed",
+    )
+    for m in spec["members"]:
+        check(
+            m["file"] == f"quality-{m['seed']}.npz"
+            and store.digest(store.safe_path(OUT / m["file"])) == m["sha256"]
+            and len(m["trace"]) == p["epochs"]
+            and m["epoch"]
+            == min(range(1, p["epochs"] + 1), key=lambda i: m["trace"][i - 1]["score"]),
+            "invalid seed export or selected epoch",
+        )
+    return p, spec
+
+
+def run():
+    p = plan()
+    paths = [Path(f) for f in p["code"]] + [
+        ROOT / k
+        for k in (
+            "diagnosis.json",
+            "source-checksums.json",
+            "protocol.json",
+            "test-proof.json",
+        )
+    ]
+    source = extend(p["parent"], "quality16-source", "relay16-recent", paths)
+    if not (ROOT / "sealed.json").exists():
+        check(
+            not any(
+                (ROOT / k).exists()
+                for k in (
+                    "public",
+                    "archives.json",
+                    "daily-klines",
+                    "daily-history.json",
+                )
+            ),
+            "early holdout access",
+        )
+        fit(train.prepare(), p, source)
+    _, spec = validated()
+    check(spec["source"] == source, "unexpected model source")
+    receipt = extend(
+        source,
+        "quality16-weights",
+        "quality16-source",
+        [
+            ROOT / "dataset.json",
+            ROOT / "sealed.json",
+            OUT / "model.json",
+            *[OUT / m["file"] for m in spec["members"]],
+        ],
+    )
+    store.publish_file(
+        ROOT / "replicas.json",
+        data=store.encode(
+            {"receipt": receipt, "model": store.digest(OUT / "model.json")}
+        ),
+    )
+    print("sealed", receipt, flush=True)
