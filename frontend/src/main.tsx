@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { Curve } from "./equity-chart";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { motion } from "motion/react";
@@ -19,6 +19,7 @@ import {
   SunMoon,
   Activity,
   ChevronRight,
+  MonitorPlay,
 } from "lucide-react";
 import { Builder, Settings, Lab } from "./forms";
 import {
@@ -318,6 +319,17 @@ function Terminal() {
     [advancedOpen, setAdvancedOpen] = useState(false),
     [theme, T] = useState(localStorage.getItem("terminal-theme") || "dark"),
     [ws, W] = useState(false);
+  const spotWorkspace = useMutation({
+    mutationFn: async () => {
+      const result = await api("spot-workspace", {});
+      if (result?.ok !== true || typeof result.message !== "string" || !result.message.trim()) {
+        throw new Error("服务未确认打开请求");
+      }
+      return result.message;
+    },
+    onSuccess: (message) => u.tell(message),
+    onError: (error) => u.tell("打开实时模拟失败：" + error.message),
+  });
   const q = useQuery({
     queryKey: ["state", u.id],
     queryFn: () => api("state" + (u.id ? "?id=" + u.id : "")),
@@ -699,16 +711,26 @@ function Terminal() {
       </aside>
       <main>
         <div className="top">
-          <span>SMART MONEY　 /　 OPERATIONS</span>
-          <span>
-            {ws ? "● 数据通道在线" : "○ 数据通道连接中"}　
+          <span className="top-brand">SMART MONEY　 /　 OPERATIONS</span>
+          <div className="top-actions">
+            <button
+              className="workspace-shortcut"
+              type="button"
+              disabled={spotWorkspace.isPending}
+              aria-busy={spotWorkspace.isPending}
+              onClick={() => spotWorkspace.mutate()}
+            >
+              <MonitorPlay size={15} aria-hidden="true" />
+              实时模拟
+            </button>
+            <span>{ws ? "● 数据通道在线" : "○ 数据通道连接中"}</span>
             <button
               aria-label="切换主题"
               onClick={() => T(theme === "dark" ? "light" : "dark")}
             >
               <SunMoon size={14} />
             </button>
-          </span>
+          </div>
         </div>
         <article>
           <div className="pagehead">

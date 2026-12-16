@@ -451,7 +451,13 @@ function LiveChecks() {
   const [stopPrice, setStopPrice] = useState("");
   const [protectionBusy, setProtectionBusy] = useState(false);
   const readiness = useQuery({queryKey: ["demo-readiness"], queryFn: () => api("demo-readiness"), refetchInterval: 5000});
-  const protection = useQuery({queryKey: ["protection-status"], queryFn: () => api("protection-status"), refetchInterval: 5000});
+  const protection = useQuery({
+    queryKey: ["protection-status"],
+    queryFn: () => api("protection-status"),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
+  });
   const session = useQuery({queryKey: ["acceptance-session"], queryFn: () => api("state")});
   const id = session.data?.state?.id;
   const saved = useQuery({queryKey: ["acceptance-report", id],

@@ -190,6 +190,23 @@ section.panel > header,
 .top button svg {
   display: block;
 }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.workspace-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: var(--tint);
+  color: var(--purple);
+  font: 600 12px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
+  letter-spacing: normal;
+}
 article {
   max-width: 1800px;
   margin: auto;
@@ -533,6 +550,12 @@ summary {
   }
   aside button {
     white-space: nowrap;
+  }
+  .top {
+    padding-inline: 14px;
+  }
+  .top-brand {
+    display: none;
   }
   .twocol,
   .charts,

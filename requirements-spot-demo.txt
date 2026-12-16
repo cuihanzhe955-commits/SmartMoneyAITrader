@@ -1,0 +1,4 @@
+# Public WebSocket client in the desktop interpreter. No exchange SDK or key store.
+# The existing GPU research environment remains a separate process.
+websockets==17.4
+PySide6==6.12.0

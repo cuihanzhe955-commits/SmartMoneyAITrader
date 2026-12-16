@@ -526,11 +526,18 @@ class Runtime:
         while not self.exit.wait(delay):
             try:
                 trace = lane == "market" and os.environ.get("SMART_MONEY_ACCEPTANCE_TRACE") == "1"
-                began = time.perf_counter() if trace else 0
-                step()
-                delay = self.replay_delay(period) if lane == "market" else period
-                if trace:
-                    self.acceptance_trace(time.perf_counter() - began)
+                # 每批限制补跑步数和耗时，单次 tick 仍独立提交。
+                deadline = time.monotonic() + .05 if lane == "market" else 0
+                for index in range(8):
+                    if self.exit.is_set() or (index > 0 and time.monotonic() >= deadline):
+                        break
+                    began = time.perf_counter() if trace else 0
+                    step()
+                    delay = self.replay_delay(period) if lane == "market" else period
+                    if trace:
+                        self.acceptance_trace(time.perf_counter() - began)
+                    if lane != "market" or delay != .001:
+                        break
             except Exception as err:
                 with self.lock, self.db.db:
                     state = self.db.load()

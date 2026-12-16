@@ -1,4 +1,5 @@
 """Browser/API acceptance with a fake exchange, temporary ledger and no external network."""
+import json
 import os
 import socket
 import subprocess
@@ -130,13 +131,37 @@ def run():
                 status=page.request.get(url+"/api/protection-status").json()
                 assert len(status["orders"])==2 and status["blocks_orders"]
                 page.screenshot(path=str(out/"replacement.png"),full_page=True)
+                page.evaluate("""() => {
+                    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+                    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
+                }""")
                 Path(temp,"trigger-fixture").touch()
-                # Wait for the actual background task to settle the fixture child.
-                page.wait_for_function("""async () => {
-                    const s=await (await fetch('/api/protection-status')).json();
-                    return s.orders.length===2 && s.orders.every(o=>o.released);
-                }""",timeout=15000)
-                page.get_by_role("cell",name="核对完成 · 已释放",exact=True).nth(1).wait_for(timeout=10000)
+                try:
+                    # Wait for the actual background task to settle the fixture child.
+                    page.wait_for_function("""async () => {
+                        const s=await (await fetch('/api/protection-status')).json();
+                        return s.orders.length===2 && s.orders.every(o=>o.released);
+                    }""",polling=250,timeout=15000)
+                    page.get_by_role("cell",name="核对完成 · 已释放",exact=True).nth(1).wait_for(timeout=10000)
+                except Exception:
+                    try:
+                        response=page.request.get(url+"/api/protection-status",timeout=2000)
+                        summary={"http_status":response.status,"visibility":page.evaluate("document.visibilityState")}
+                        if response.ok:
+                            data=response.json()
+                            summary.update(running=data["running"],blocks_orders=data["blocks_orders"],
+                                           orders=[{"stage":o["stage"],"released":o["released"]} for o in data["orders"]])
+                        (out/"release-failure.json").write_text(json.dumps(summary,indent=2),encoding="utf8")
+                        (out/"release-failure.html").write_text(page.content(),encoding="utf8")
+                        page.screenshot(path=str(out/"release-failure.png"),full_page=True,timeout=3000)
+                    except Exception as diagnostic_error:
+                        print("Could not save fixture release diagnostics:",diagnostic_error)
+                    raise
+                finally:
+                    page.evaluate("""() => {
+                        delete document.visibilityState;
+                        document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
+                    }""")
                 latest=page.request.get(url+"/api/protection-status").json()["orders"][0]
                 proof=page.request.get(url+"/api/protection-report?id="+str(latest["session_id"])+"&client_id="+latest["client_id"]).json()
                 assert proof["children"][0]["receipt"]["qty"]==.04

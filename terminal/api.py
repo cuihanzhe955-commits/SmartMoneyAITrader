@@ -4,6 +4,8 @@ import html
 import io
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -190,6 +192,38 @@ def create_app(path=None):
     def demo_readiness():
         from execution.demo_readiness import inspect_local
         return inspect_local(rt())
+
+    workspace_lock = threading.Lock()
+    workspace_last = float("-inf")
+
+    @app.post("/api/spot-workspace")
+    async def open_spot_workspace(request: Request):
+        """Local UI shortcut. No parameters, credentials, trading controls or account data."""
+        nonlocal workspace_last
+        if request.headers.get("origin") != "http://" + request.headers.get("host", ""):
+            return JSONResponse({"error": "请从本机交易终端打开"}, 403)
+        if request.url.query or (await request.body()).strip() != b"{}":
+            return JSONResponse({"error": "模拟工作台不接受启动参数"}, 400)
+        with workspace_lock:
+            if time.monotonic() - workspace_last < 2:
+                return JSONResponse({"error": "工作台正在打开，请稍候"}, 429)
+            try:
+                interpreter = getattr(sys, "_base_executable", sys.executable)
+                subprocess.Popen(
+                    [interpreter, "-X", "utf8", "-E", "-s", "-B", "-m", "scripts.spot_demo_ui"],
+                    cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    env={k: v for k, v in os.environ.items() if k.upper() in {
+                        "SYSTEMROOT", "WINDIR", "COMSPEC", "SYSTEMDRIVE", "PATH", "PATHEXT",
+                        "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES",
+                        "PROGRAMFILES(X86)", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH",
+                        "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS", "USERNAME",
+                    }},
+                )
+            except OSError:
+                return JSONResponse({"error": "请在项目目录双击「币安实时模拟.cmd」"}, 503)
+            workspace_last = time.monotonic()
+        return {"ok": True, "message": "已请求打开实时模拟工作台，请查看桌面窗口"}
 
     @app.post("/api/protection-action")
     def protection_action(x: ProtectionAction):
